@@ -1,6 +1,8 @@
 import React, { useState } from "react";
-import { View, TextInput, Button } from "react-native";
+import { View, TextInput, Button, Alert } from "react-native";
 import styles from "../styles/styles";
+
+const BASE_URL = "https://proud-ends-clean.loca.lt";
 
 export default function AddEditScreen({ route, navigation }) {
   const person = route.params?.person;
@@ -9,25 +11,38 @@ export default function AddEditScreen({ route, navigation }) {
   const [lastname, setLastname] = useState(person?.lastname || "");
   const [email, setEmail] = useState(person?.email || "");
 
-  const savePerson = () => {
-    const newPerson = { firstname, lastname, email };
+  const savePerson = async () => {
+    if (!firstname || !lastname || !email) {
+      Alert.alert("Erro", "Por favor, preencha todos os campos.");
+      return;
+    }
 
-    if (person) {
-      fetch(`http://localhost:3000/peoples/${person.id}`, {
-        method: "PUT",
+    const newPerson = { firstname, lastname, email };
+    
+    const url = person ? `${BASE_URL}/${person.id}` : BASE_URL;
+    const method = person ? "PUT" : "POST";
+
+    try {
+      const response = await fetch(url, {
+        method: method,
         headers: {
           "Content-Type": "application/json",
+          "bypass-tunnel-reminder": "true",
         },
         body: JSON.stringify(newPerson),
-      }).then(() => navigation.goBack());
-    } else {
-      fetch("http://localhost:3000/peoples", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(newPerson),
-      }).then(() => navigation.goBack());
+      });
+
+      if (response.ok) {
+        Alert.alert("Sucesso", "Dados salvos com sucesso!");
+        navigation.goBack();
+      } else {
+        const errorData = await response.text();
+        console.log("Erro do servidor:", errorData);
+        Alert.alert("Erro", "Não foi possível salvar os dados.");
+      }
+    } catch (error) {
+      console.error("Erro na requisição:", error);
+      Alert.alert("Erro de Conexão", "Verifique se o seu backend e o Localtunnel estão rodando.");
     }
   };
 
@@ -52,9 +67,13 @@ export default function AddEditScreen({ route, navigation }) {
         value={email}
         onChangeText={setEmail}
         style={styles.input}
+        keyboardType="email-address"
+        autoCapitalize="none"
       />
 
-      <Button title="Salvar" onPress={savePerson} />
+      <View style={{ marginTop: 20 }}>
+        <Button title={person ? "Atualizar" : "Salvar"} onPress={savePerson} />
+      </View>
     </View>
   );
 }
